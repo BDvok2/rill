@@ -1,0 +1,32 @@
+# Outputs and local SDK configuration
+/build/
+/dist/
+*.apk
+*.idsig
+*.aab
+*.dex
+*.class
+*.avd/
+local.properties
+
+# Signing material
+*.p12
+*.jks
+*.keystore
+*.key
+*.pem
+password
+keystore.properties
+signing.properties
+.env
+.env.*
+
+# Editor and test state
+.idea/
+.vscode/
+*.iml
+.DS_Store
+.venv/
+__pycache__/
+*.pyc
+.ruff_cache/

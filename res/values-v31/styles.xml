@@ -1,0 +1,7 @@
+<resources>
+    <style name="App" parent="RillBase">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowSplashScreenBackground">@android:color/black</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/black</item>
+    </style>
+</resources>

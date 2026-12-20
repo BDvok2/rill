@@ -1,0 +1,22 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.ink.fixture">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+    <uses-permission android:name="android.permission.SET_WALLPAPER"/>
+    <application android:theme="@android:style/Theme.Material.NoActionBar" android:label="Studio">
+        <activity android:name=".Backdrop" android:exported="true"/>
+        <activity android:name=".Sample" android:exported="true" android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".Sample$Track" android:exported="false"/>
+        <service android:name=".Sample$Library" android:exported="true">
+            <intent-filter><action android:name="android.media.browse.MediaBrowserService"/></intent-filter>
+        </service>
+        <provider android:name=".Sample$Art" android:authorities="dev.ink.fixture.covers" android:exported="true"/>
+        <receiver android:name=".Sample$Card" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget" />
+        </receiver>
+    </application>
+</manifest>

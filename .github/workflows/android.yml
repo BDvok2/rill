@@ -1,0 +1,29 @@
+name: Android
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+      - name: Build and verify local APK
+        run: ./build.sh
+      - name: Lint Android sources
+        run: ./tests/lint.sh
+      - name: Compile emulator tests
+        run: |
+          ./tests/build-players.sh
+          python3 -m py_compile tests/*.py
