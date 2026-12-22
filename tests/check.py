@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise actual Android UI, app switching and saved split pairs.
+"""Exercise Android Home, pins, the app tray and gesture handling.
 Only the isolated Rill13 AVD is accepted. No commands are run on a phone.
 Run with JAVA_HOME, adb, apksigner, zipalign and aapt from Android build tools on PATH.
 """
@@ -221,8 +221,9 @@ def home_screen():
     key("HOME")
     time.sleep(0.6)
     read()
-    has("Workspaces", search, "All apps")
+    has(search, "All apps")
     lacks(
+        "Workspaces",
         "Widgets",
         "Close app tray",
         "Now playing",
@@ -238,7 +239,8 @@ def options():
     home_screen()
     header = next(t for t in labels() if re.fullmatch(r"\d\d:\d\d", t))
     hold(header)
-    has("Rill", "Workspace handle", "Black Home wallpaper", "Pinned apps")
+    has("Rill", "Black Home wallpaper", "Pinned apps")
+    lacks("Workspace handle", "Add widget", "Widgets")
 
 
 def wallpaper_id():
@@ -327,8 +329,11 @@ def standard():
     before = wallpaper_id()
     setup(apk, True)
     assert before == wallpaper_id(), "Install must not automatically change wallpaper"
-    has("Workspaces", "Phone", "Messages", "Chrome", "Camera", search, "All apps")
-    lacks("Calendar", "3", "Now playing", "Controls", "Media sources", "Flashlight")
+    has("Phone", "Messages", "Chrome", "Camera", search, "All apps")
+    lacks(
+        "Workspaces", "Widgets", "Calendar", "3", "Now playing",
+        "Controls", "Media sources", "Flashlight",
+    )
     check_idle()
     text_rows("home", ["Phone", "Messages", "Chrome", "Camera"])
     print(
@@ -365,14 +370,15 @@ def gestures():
     print(
         "Cancelled short, diagonal and vertical drags on search and pinned app; no false tap or menu: PASS"
     )
-    # Swipe across a real launch target. The selector wraps at workspaces 1 and 9.
+    # Horizontal drags must not launch the pin, page away or show a second screen.
     for left, right in [(820, 120), (120, 820)]:
         swipe(left, y, right, y, 340)
         time.sleep(0.65)
         read()
-        has("Workspaces", "Phone", search)
-        lacks("Add widget", "Widgets", "Launcher settings")
-    print("Both workspace swipes over a real launch target: PASS")
+        has("Phone", search)
+        lacks("Workspaces", "Add widget", "Widgets", "Launcher settings")
+        assert home + "/.Home" in top()
+    print("Horizontal swipes over a launch target stay on Home: PASS")
     tray = mid_swipe("partial-tray", 460, 1800, 465, 300)
     has("Close app tray", "Clock", "Hold to pin")
     assert tray.getpixel((18, 1740)) == 18
@@ -495,6 +501,9 @@ def pins():
     ), labels()
     hold("Studio")
     has("Pin to Home", "App info")
+    assert not any(
+        label.startswith(("Split with ", "Remove from workspace ")) for label in labels()
+    )
     snap("pin-menu")
     click("Pin to Home")
     time.sleep(0.6)
@@ -696,68 +705,6 @@ def empty():
     )
 
 
-def workspaces():
-    """On a disposable AVD, follow standard with two resizable fixture activities."""
-    home_screen()
-
-    def island(number):
-        # The selector should contain just nine text targets, never app controls.
-        time.sleep(0.5)
-        read()
-        cells = [match(f"Workspace {i}") for i in range(1, 10)]
-        assert len({bounds(c)[1] for c in cells}) == 1
-        assert [c["selected"] == "true" for c in cells] == [
-            i == number for i in range(1, 10)
-        ]
-        assert all(bounds(c)[3] - bounds(c)[1] <= 110 for c in cells)
-        lacks("Add widget", "Split", "+ Apps", "Unpair", "Close workspaces")
-
-    def split_tasks():
-        output = sh("dumpsys", "activity", "activities")
-        rows = [s for s in output.splitlines() if "topResumedActivity=" in s]
-        return tuple(
-            next(re.search(r" t(\d+)", row)[1] for row in rows if pkg + "/.Sample " in row)
-            for pkg in (studio, radio)
-        )
-
-    click("Workspaces")
-    island(1)
-    snap("numbers")
-    click("Workspace 2")
-    query("Studio")
-    key("ENTER")
-    time.sleep(1.5)
-    assert studio + "/.Sample" in top()
-    query("Radio")
-    hold("Radio")
-    click("Split with Studio")
-    time.sleep(3)
-    tasks = split_tasks()
-    snap("split")
-    home_screen()
-    click("Workspaces")
-    island(2)
-    click("Workspace 8")
-    query("Clock")
-    key("ENTER")
-    time.sleep(1.5)
-    assert "deskclock" in top()
-    home_screen()
-    click("Workspaces")
-    island(8)
-    click("Workspace 2")
-    time.sleep(3)
-    assert split_tasks() == tasks
-    sh("am", "force-stop", home)
-    launch()
-    click("Workspaces")
-    island(2)
-    click("Workspace 2")
-    time.sleep(3)
-    assert split_tasks() == tasks
-    print("Nine-number island, saved app, split task IDs and launcher restart: PASS")
-
-
 def navbuttons():
     home_screen()
     validate_apk(apk)
@@ -810,7 +757,6 @@ def main():
         "web",
         "layouts",
         "empty",
-        "workspaces",
         "navbuttons",
     ):
         globals()[test]()

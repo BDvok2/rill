@@ -5,18 +5,18 @@ import android.view.*;
 
 /**
  * One owner per pointer stream. Cancel the original child at touch slop,
- * not at the much larger distance that commits a page change. Even a drag
+ * not at the much larger distance that opens the tray. Even a drag
  * that springs back must not click the app underneath the finger.
  */
 final class Motion {
-    private static final int WAIT = 0, PAGE = 1, TRAY = 2, CHILD = 3, BLOCK = 4;
+    private static final int WAIT = 0, TRAY = 1, CHILD = 2, BLOCK = 3;
     private final Home a;
     private final int slop, fling, maxSpeed;
     private int owner = CHILD, origin;
-    private float x0, y0, anchor, pageOffset, shown;
+    private float x0, y0, anchor, shown;
     private boolean downAtTop, overSearch, closing;
     private VelocityTracker velocity;
-    private ValueAnimator pageMotion, sheetMotion;
+    private ValueAnimator sheetMotion;
 
     Motion(Home a) {
         this.a = a;
@@ -38,41 +38,9 @@ final class Motion {
         animation.cancel();
     }
 
-    private void slide(float value) {
-        pageOffset = clamp(value, -1, 1);
-        a.renderPages(pageOffset);
-    }
-
     private void pull(float value) {
         shown = clamp(value, 0, 1);
         a.renderSheet(shown);
-    }
-
-    private void place(int page) {
-        pageMotion = null;
-        pageOffset = 0;
-        a.finishPage(page);
-    }
-
-    private void settlePage(int direction, float speed) {
-        stop(pageMotion);
-        int target = direction;
-        float left = Math.abs(direction - pageOffset);
-        if (left < .002f || !ValueAnimator.areAnimatorsEnabled()) {
-            place(target);
-            return;
-        }
-        ValueAnimator animator = pageMotion = ValueAnimator.ofFloat(pageOffset, direction);
-        animator.setDuration(duration(left, speed, a.pageWidth()));
-        animator.setInterpolator(Ui.EASE);
-        animator.addUpdateListener(v -> slide((float) v.getAnimatedValue()));
-        animator.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                place(target);
-            }
-        });
-        animator.start();
     }
 
     private long duration(float left, float speed, int range) {
@@ -140,10 +108,6 @@ final class Motion {
     void cancel() {
         recycle();
         owner = CHILD;
-        if (pageMotion != null || pageOffset != 0) {
-            stop(pageMotion);
-            place(0);
-        }
         if (sheetMotion != null || a.layer != Home.NONE && shown < 1) {
             stop(sheetMotion);
             completeSheet(!closing && shown >= .5f, false);
@@ -166,12 +130,7 @@ final class Motion {
         anchor = 0;
         downAtTop = origin == Home.APPS && a.drawer.canPull(x0, y0);
         overSearch = origin == Home.NONE && a.onSearch(x0, y0);
-        if (pageMotion != null) {
-            stop(pageMotion);
-            pageMotion = null;
-            anchor = pageOffset;
-            owner = PAGE;
-        } else if (sheetMotion != null) {
+        if (sheetMotion != null) {
             if (origin == Home.APPS) {
                 stop(sheetMotion);
                 sheetMotion = null;
@@ -192,10 +151,7 @@ final class Motion {
             return;
         }
         if (origin == Home.NONE) {
-            if (x > y * 1.08f) {
-                claim(PAGE, e);
-                anchor = 0;
-            } else if (y > x && dy < 0 && (overSearch || a.atBottom())) {
+            if (y > x && dy < 0 && (overSearch || a.atBottom())) {
                 claim(TRAY, e);
                 anchor = 0;
                 a.drawer.open();
@@ -215,25 +171,10 @@ final class Motion {
         }
     }
 
-    private void move(float dx, float dy) {
-        if (owner == PAGE)
-            slide(anchor + dx / a.pageWidth());
-        if (owner == TRAY)
-            pull(anchor - dy / a.height());
-    }
-
     private void finish(boolean cancelled) {
         if (velocity != null)
             velocity.computeCurrentVelocity(1000, maxSpeed);
-        if (owner == PAGE) {
-            float v = velocity == null ? 0 : velocity.getXVelocity();
-            float distance = Math.abs(pageOffset);
-            boolean fast = Math.abs(v) > fling && distance * a.pageWidth() > slop * 2;
-            boolean commit = !cancelled && (fast ? v * pageOffset > 0 : distance > .235f);
-            if (commit)
-                a.feedback();
-            settlePage(commit ? (pageOffset > 0 ? 1 : -1) : 0, v);
-        } else if (owner == TRAY) {
+        if (owner == TRAY) {
             float v = velocity == null ? 0 : -velocity.getYVelocity();
             boolean startedOpen = origin == Home.APPS;
             boolean fast = Math.abs(v) > fling && Math.abs(shown - anchor) * a.height() > slop * 2;
@@ -252,7 +193,7 @@ final class Motion {
         int action = e.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             begin(e);
-            return owner == PAGE || owner == TRAY || owner == BLOCK;
+            return owner == TRAY || owner == BLOCK;
         }
         if (velocity != null)
             velocity.addMovement(e);
@@ -268,7 +209,8 @@ final class Motion {
             float dx = e.getX() - x0, dy = e.getY() - y0;
             if (owner == WAIT)
                 choose(e, dx, dy);
-            move(dx, dy);
+            if (owner == TRAY)
+                pull(anchor - dy / a.height());
         }
         boolean consume = owner != WAIT && owner != CHILD;
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)

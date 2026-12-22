@@ -25,19 +25,16 @@ public final class Home extends Activity {
     Desk desk;
     final ExecutorService worker = Executors.newSingleThreadExecutor();
     final Handler main = new Handler(Looper.getMainLooper());
-    private FrameLayout root, body, sheet;
-    private LinearLayout base, rail;
-    private TextView selector;
+    private FrameLayout root, sheet;
+    private LinearLayout rail;
     private View dim;
     private TextView time, date;
-    private View homePage;
+    private View base;
     private ScrollView scroll;
-    private TextView preview;
-    private Dialog panel;
     private View searchBar;
     private Motion motion;
     int layer = NONE, side, contentWidth;
-    private boolean awaitingOverlay, settingWallpaper;
+    private boolean settingWallpaper;
     private int keyboardInset;
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override
@@ -103,23 +100,19 @@ public final class Home extends Activity {
         int width = getResources().getConfiguration().screenWidthDp;
         side = Math.max(width >= 400 ? 24 : 18, (width - 580) / 2);
         contentWidth = width - side * 2;
-        awaitingOverlay = state != null && state.getBoolean("awaitingOverlay");
+        // Remove only the retired 1.4 state on upgrade. Keep pins, including an empty pin list.
+        SharedPreferences.Editor cleanup = prefs.edit();
+        for (String key : prefs.getAll().keySet())
+            if (key.startsWith("workspace_") || key.equals("spaces_handle"))
+                cleanup.remove(key);
+        cleanup.apply();
         drawer = new Drawer(this);
         desk = new Desk(this);
         root = new FrameLayout(this);
         root.setBackgroundColor(BLACK);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        base = u.col();
+        base = homePage();
         root.addView(base, FULL, FULL);
-        FrameLayout bar = u.add(base, new FrameLayout(this), FULL, 56);
-        selector = WorkspaceBar.handle(u);
-        selector.setOnClickListener(v -> showSpaces());
-        bar.addView(selector, new FrameLayout.LayoutParams(u.dp(52), u.dp(30), CENTER));
-        bar.setOnLongClickListener(v -> {
-            desk.settings();
-            return true;
-        });
-        body = u.add(base, new FrameLayout(this), FULL, 0, 1);
         dim = new View(this);
         dim.setBackgroundColor(BLACK);
         dim.setVisibility(View.GONE);
@@ -136,13 +129,7 @@ public final class Home extends Activity {
         FrameLayout.LayoutParams panel = new FrameLayout.LayoutParams(FULL, FULL);
         panel.topMargin = u.dp(8);
         root.addView(sheet, panel);
-        homePage = homePage();
-        body.addView(homePage, FULL, FULL);
-        preview = u.text("", 66, WHITE, NORMAL);
-        preview.setGravity(CENTER);
-        body.addView(preview, FULL, FULL);
         motion = new Motion(this);
-        renderPages(0);
         setContentView(root);
         bars();
         drawer.load();
@@ -264,77 +251,6 @@ public final class Home extends Activity {
         drawer.pins(rail);
     }
 
-    private int neighbor(int direction) {
-        return 1 + Math.floorMod(Workspaces.active(prefs) - 1 - direction, Workspaces.COUNT);
-    }
-
-    void renderPages(float offset) {
-        int width = body.getWidth();
-        homePage.setTranslationX(offset * width);
-        preview.setVisibility(offset == 0 ? View.INVISIBLE : View.VISIBLE);
-        if (offset == 0)
-            return;
-        int direction = offset < 0 ? -1 : 1;
-        String number = String.valueOf(neighbor(direction));
-        if (!number.contentEquals(preview.getText()))
-            preview.setText(number);
-        preview.setTranslationX((offset - direction) * width);
-    }
-
-    void finishPage(int direction) {
-        renderPages(0);
-        if (direction != 0) {
-            int n = neighbor(direction);
-            Workspaces.restore(this, n);
-            selector.setText(String.valueOf(Workspaces.active(prefs)));
-            scroll.scrollTo(0, 0);
-        }
-    }
-
-    void showSpaces() {
-        if (panel != null)
-            return;
-        Workspaces.cancelPending();
-        panel = WorkspaceBar.show(this, false);
-        panel.setOnDismissListener(d -> {
-            panel = null;
-            selector.setText(String.valueOf(Workspaces.active(prefs)));
-        });
-    }
-
-    void handleSettings() {
-        boolean on = WorkspaceHandle.enabled(this);
-        Ui.Menu menu = u.new Menu("Workspace handle");
-        u.add(menu.entries,
-                u.pad(u.body("A small number below the status bar opens all nine workspaces while "
-                              + "you use other apps. This uses Android’s “Display over other apps” "
-                              + "permission and runs a foreground service. Rill doesn’t read your "
-                              + "screen."),
-                        10, 0),
-                FULL, FIT);
-        u.gap(menu.entries, 18);
-        u.add(menu.entries, u.button(on ? "Turn off" : "Enable handle", () -> {
-            menu.dialog.dismiss();
-            if (on || Settings.canDrawOverlays(this)) {
-                WorkspaceHandle.enable(this, !on);
-                if (layer == PREFS)
-                    desk.settings();
-            } else {
-                awaitingOverlay = true;
-                if (!launch(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            android.net.Uri.parse("package:" + getPackageName())))) {
-                    awaitingOverlay = false;
-                    toast("Overlay settings unavailable");
-                }
-            }
-        }), FULL, 52);
-        menu.show();
-    }
-
-    int pageWidth() {
-        return Math.max(1, body.getWidth());
-    }
-
     int height() {
         return Math.max(1, base.getHeight());
     }
@@ -353,7 +269,7 @@ public final class Home extends Activity {
     }
 
     void feedback() {
-        selector.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        root.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
     }
 
     void openDrawer(boolean focus) {
@@ -442,15 +358,7 @@ public final class Home extends Activity {
         setIntent(intent);
         motion.cancel();
         closeNow();
-        if (panel != null)
-            panel.dismiss();
         scroll.scrollTo(0, 0);
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle out) {
-        super.onSaveInstanceState(out);
-        out.putBoolean("awaitingOverlay", awaitingOverlay);
     }
 
     @Override
@@ -482,28 +390,18 @@ public final class Home extends Activity {
     protected void onResume() {
         super.onResume();
         updateClock();
-        selector.setText(String.valueOf(Workspaces.active(prefs)));
-        Workspaces.cancelPending();
-        if (awaitingOverlay) {
-            awaitingOverlay = false;
-            WorkspaceHandle.requested(this, Settings.canDrawOverlays(this));
-        }
-        WorkspaceHandle.home(this, true);
         if (layer == PREFS)
             desk.settings();
     }
 
     @Override
     protected void onPause() {
-        WorkspaceHandle.home(this, false);
         motion.cancel();
         super.onPause();
     }
 
     @Override
     protected void onStop() {
-        if (panel != null)
-            panel.dismiss();
         unregisterReceiver(receiver);
         super.onStop();
     }

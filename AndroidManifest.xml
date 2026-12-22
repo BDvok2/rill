@@ -1,23 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="dev.ink.home" android:versionCode="5" android:versionName="1.4">
+    package="dev.ink.home" android:versionCode="6" android:versionName="1.5">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <queries>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
     </queries>
     <application android:label="Rill" android:icon="@drawable/rill" android:theme="@style/App"
         android:allowBackup="false" android:supportsRtl="true" android:usesCleartextTraffic="false">
-        <service android:name=".WorkspaceHandle" android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-enabled top-center workspace switcher over other apps" />
-        </service>
-        <activity android:name=".SplitLaunch" android:exported="false"
-            android:excludeFromRecents="true" android:taskAffinity="dev.ink.home.split"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity android:name=".Home" android:launchMode="singleTask"
             android:exported="true" android:excludeFromRecents="true" android:stateNotNeeded="true"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden"

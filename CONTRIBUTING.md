@@ -1,6 +1,6 @@
 # Working on Rill
 
-Keep app names readable without icons, preserve both swipe directions, and
+Keep app names readable without icons, preserve tray gestures, and
 test a short drag across a launch target. Please explain new permissions
 before adding them. For a UI change, include before/after screenshots with
 sample data rather than personal notifications or account names.
@@ -12,10 +12,9 @@ bundled libraries or Gradle plugins.
 
 | Files | Responsibility |
 | --- | --- |
-| `Home`, `WorkspaceBar`, `Motion` | Android lifecycle, nine-number island and gesture ownership |
+| `Home`, `Motion` | Android lifecycle, Home and tray gestures |
 | `Drawer` | App index, pins, local matching and web handoff |
-| `Desk` | Launcher and overlay settings |
-| `Workspaces`, `WorkspaceHandle`, `SplitLaunch` | Saved app groups, optional overlay and split-screen requests |
+| `Desk` | Launcher and wallpaper settings |
 | `Ui`, [res](res) | Shared views, typography, drawables and themes |
 
 ## Local checks
@@ -62,7 +61,7 @@ the tray, the native shade and gesture cancellation. The optional scenarios
 below reuse that installation. Run the empty-Home case last:
 
 ```bash
-for scenario in workspaces pins web layouts wallpaper navbuttons empty; do
+for scenario in pins web layouts wallpaper navbuttons empty; do
   python3 tests/check.py "$scenario" || break
 done
 ```

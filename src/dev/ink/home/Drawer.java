@@ -45,7 +45,6 @@ final class Drawer {
         @Override
         public void onPackageRemoved(String pkg, UserHandle user) {
             String prefix = profile(user) + ":" + pkg + "/";
-            Workspaces.forgetPackage(a.prefs, prefix);
             if (order.removeIf(key -> key.startsWith(prefix)))
                 save();
             invalidate();
@@ -272,18 +271,6 @@ final class Drawer {
                 m.choice("Move later", () -> move(entry, pins.get(position + 1)));
         } else
             m.choice("Pin to Home", () -> toggle(entry));
-        String first = Workspaces.recent(a.prefs);
-        int n = Workspaces.active(a.prefs);
-        String[] pair = Workspaces.split(a.prefs, n);
-        if (pair != null && (entry.id.equals(pair[0]) || entry.id.equals(pair[1])))
-            m.choice("Unpair split screen", () -> Workspaces.unpair(a.prefs, n));
-        else if (!entry.work && Workspaces.canPair(a, first, entry.id))
-            m.choice("Split with " + Workspaces.label(a, first), () -> {
-                launched();
-                Workspaces.pair(a, first, entry.id);
-            });
-        if (Workspaces.apps(a.prefs, n).contains(entry.id))
-            m.choice("Remove from workspace " + n, () -> Workspaces.forget(a.prefs, n, entry.id));
         m.choice("App info", () -> {
             try {
                 apps.startAppDetailsActivity(entry.component, entry.user, null, null);
@@ -520,14 +507,10 @@ final class Drawer {
         visible.clear();
     }
 
-    private void launched() {
-        a.closeNow();
-    }
-
     private void launch(Entry e) {
         try {
-            Workspaces.open(a, e.id);
-            launched();
+            apps.startMainActivity(e.component, e.user, null, null);
+            a.closeNow();
         } catch (RuntimeException ex) {
             a.toast("This app is unavailable");
             invalidate();
@@ -547,7 +530,7 @@ final class Drawer {
                                .appendQueryParameter("q", query)
                                .build();
         if (a.launch(search) || a.launch(new Intent(Intent.ACTION_VIEW, fallback)))
-            launched();
+            a.closeNow();
         else
             a.toast("No search app or browser installed");
     }
