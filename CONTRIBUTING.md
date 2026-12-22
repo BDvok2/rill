@@ -12,10 +12,10 @@ bundled libraries or Gradle plugins.
 
 | Files | Responsibility |
 | --- | --- |
-| `Home`, `WorkspaceBar`, `Motion` | Android lifecycle, two workspaces and gesture ownership |
+| `Home`, `WorkspaceBar`, `Motion` | Android lifecycle, nine-number island and gesture ownership |
 | `Drawer` | App index, pins, local matching and web handoff |
-| `Desk`, `Widgets` | Settings, widget picker, binding and persistent widget host |
-| `Player`, `Sources`, `Cover` | Playback detection, player connections and artwork |
+| `Desk` | Launcher and overlay settings |
+| `Workspaces`, `WorkspaceHandle`, `SplitLaunch` | Saved app groups, optional overlay and split-screen requests |
 | `Ui`, [res](res) | Shared views, typography, drawables and themes |
 
 ## Local checks
@@ -62,7 +62,7 @@ the tray, the native shade and gesture cancellation. The optional scenarios
 below reuse that installation. Run the empty-Home case last:
 
 ```bash
-for scenario in pins web layouts playback widgets wallpaper navbuttons empty; do
+for scenario in workspaces pins web layouts wallpaper navbuttons empty; do
   python3 tests/check.py "$scenario" || break
 done
 ```

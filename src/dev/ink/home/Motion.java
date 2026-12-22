@@ -14,7 +14,7 @@ final class Motion {
     private final int slop, fling, maxSpeed;
     private int owner = CHILD, origin;
     private float x0, y0, anchor, pageOffset, shown;
-    private boolean downAtTop, overWidget, overSearch, closing;
+    private boolean downAtTop, overSearch, closing;
     private VelocityTracker velocity;
     private ValueAnimator pageMotion, sheetMotion;
 
@@ -54,18 +54,9 @@ final class Motion {
         a.finishPage(page);
     }
 
-    void go(int page, boolean animate) {
-        stop(pageMotion);
-        if (!animate) {
-            place(page);
-            return;
-        }
-        settlePage(page == a.current ? 0 : page > a.current ? -1 : 1, 0);
-    }
-
     private void settlePage(int direction, float speed) {
         stop(pageMotion);
-        int target = direction == 0 ? a.current : 1 - a.current;
+        int target = direction;
         float left = Math.abs(direction - pageOffset);
         if (left < .002f || !ValueAnimator.areAnimatorsEnabled()) {
             place(target);
@@ -151,7 +142,7 @@ final class Motion {
         owner = CHILD;
         if (pageMotion != null || pageOffset != 0) {
             stop(pageMotion);
-            place(Math.abs(pageOffset) > .5f ? 1 - a.current : a.current);
+            place(0);
         }
         if (sheetMotion != null || a.layer != Home.NONE && shown < 1) {
             stop(sheetMotion);
@@ -174,7 +165,6 @@ final class Motion {
         owner = WAIT;
         anchor = 0;
         downAtTop = origin == Home.APPS && a.drawer.canPull(x0, y0);
-        overWidget = origin == Home.NONE && a.onWidget(x0, y0);
         overSearch = origin == Home.NONE && a.onSearch(x0, y0);
         if (pageMotion != null) {
             stop(pageMotion);
@@ -203,18 +193,13 @@ final class Motion {
         }
         if (origin == Home.NONE) {
             if (x > y * 1.08f) {
-                if (overWidget && a.desk.ownsHorizontal(x0, y0)) {
-                    owner = CHILD;
-                    return;
-                }
                 claim(PAGE, e);
                 anchor = 0;
-            } else if (y > x && dy < 0 && (overSearch || a.atBottom()) && !overWidget
-                    && (a.current == 0 || y0 > a.height() - a.u.dp(38))) {
+            } else if (y > x && dy < 0 && (overSearch || a.atBottom())) {
                 claim(TRAY, e);
                 anchor = 0;
                 a.drawer.open();
-            } else if (y > x && !overSearch && (overWidget || a.canScroll(dy < 0 ? 1 : -1)))
+            } else if (y > x && !overSearch && a.canScroll(dy < 0 ? 1 : -1))
                 owner = CHILD;
             else
                 claim(BLOCK, e);

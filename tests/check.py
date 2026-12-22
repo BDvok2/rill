@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise actual Android UI, services, media sessions and player widgets.
+"""Exercise actual Android UI, app switching and saved split pairs.
 Only the isolated Rill13 AVD is accepted. No commands are run on a phone.
 Run with JAVA_HOME, adb, apksigner, zipalign and aapt from Android build tools on PATH.
 """
@@ -143,63 +143,9 @@ def snap(name):
     return im
 
 
-def art(img):
-    row = next(
-        n
-        for n in reversed(ui)
-        if n["content-desc"].startswith(("Open Studio", "Open Radio"))
-    )
-    _, top, right, bottom = bounds(row)
-    thumb = next(
-        n
-        for n in ui
-        if n["class"] == "android.widget.ImageView"
-        and bounds(n)[1] >= top
-        and bounds(n)[3] <= bottom
-        and bounds(n)[0] < right * 0.25
-    )
-    l, t, r, b = bounds(thumb)
-    assert r - l == b - t and r - l > 80
-    rgb = [
-        img.getpixel((x, y))[:3]
-        for x in range(l + 4, r - 4, 3)
-        for y in range(t + 4, b - 4, 3)
-    ]
-    assert all(max(v) == min(v) for v in rgb), "Non-monochrome artwork"
-    assert len(set(rgb)) > 10, "Image is flat"
-    return (l + r) // 2, (t + b) // 2, tuple(v[0] for v in rgb)
-
-
 def install(apk):
     out = adb("install", "--no-incremental", "-r", apk)
     assert "Success" in out, out
-
-
-def start_player(pkg=studio, mode="album", index=0, paused=False):
-    res = sh(
-        "am",
-        "start",
-        "-W",
-        "-f",
-        "0x14000000",
-        "-a",
-        "dev.ink.qa.T" + str(time.monotonic_ns()),
-        "-n",
-        pkg + "/.Sample",
-        "--es",
-        "mode",
-        mode,
-        "--ei",
-        "track",
-        index,
-        "--ez",
-        "paused",
-        str(paused).lower(),
-    )
-    assert "Status: ok" in res, res
-    key("HOME")
-    time.sleep(0.55)
-    read()
 
 
 def top():
@@ -275,9 +221,9 @@ def home_screen():
     key("HOME")
     time.sleep(0.6)
     read()
-    has("1", "2", search, "All apps")
+    has("Workspaces", search, "All apps")
     lacks(
-        "3",
+        "Widgets",
         "Close app tray",
         "Now playing",
         "Calendar",
@@ -288,18 +234,11 @@ def home_screen():
     check_idle()
 
 
-def widget_screen():
-    click("Widgets")
-    time.sleep(0.95)
-    read()
-    has("Add widget", "Launcher settings")
-
-
 def options():
     home_screen()
     header = next(t for t in labels() if re.fullmatch(r"\d\d:\d\d", t))
     hold(header)
-    has("Rill", "Media sources", "Black Home wallpaper", "Pinned apps")
+    has("Rill", "Workspace handle", "Black Home wallpaper", "Pinned apps")
 
 
 def wallpaper_id():
@@ -388,7 +327,7 @@ def standard():
     before = wallpaper_id()
     setup(apk, True)
     assert before == wallpaper_id(), "Install must not automatically change wallpaper"
-    has("1", "2", "Phone", "Messages", "Chrome", "Camera", search, "All apps")
+    has("Workspaces", "Phone", "Messages", "Chrome", "Camera", search, "All apps")
     lacks("Calendar", "3", "Now playing", "Controls", "Media sources", "Flashlight")
     check_idle()
     text_rows("home", ["Phone", "Messages", "Chrome", "Camera"])
@@ -426,31 +365,14 @@ def gestures():
     print(
         "Cancelled short, diagonal and vertical drags on search and pinned app; no false tap or menu: PASS"
     )
-    # Cross a real launch target in both directions; verify live layers.
-    im = mid_swipe("partial-page", 160, y, 830, y + 5)
-    has("Add widget", "Launcher settings")
-    lacks("Phone", search)
-    assert (
-        im.crop((0, 273, 310, 990)).getextrema()[1] > 150
-        and im.crop((480, 330, 910, 960)).getextrema()[1] > 220
-    )
-    snap("widgets")
-    swipe(815, 630, 145, 630, 360)
-    time.sleep(0.55)
-    read()
-    has("Phone", search)
-    swipe(740, center("Messages")[1], 100, center("Messages")[1], 310)
-    time.sleep(0.5)
-    read()
-    has("Launcher settings")
-    lacks("Phone")
-    swipe(125, 670, 808, 676, 265)
-    time.sleep(0.5)
-    read()
-    has("Phone")
-    print(
-        "Live side-by-side workspace translation, left and right swipes over real launch targets, no unintended app launch: PASS"
-    )
+    # Swipe across a real launch target. The selector wraps at workspaces 1 and 9.
+    for left, right in [(820, 120), (120, 820)]:
+        swipe(left, y, right, y, 340)
+        time.sleep(0.65)
+        read()
+        has("Workspaces", "Phone", search)
+        lacks("Add widget", "Widgets", "Launcher settings")
+    print("Both workspace swipes over a real launch target: PASS")
     tray = mid_swipe("partial-tray", 460, 1800, 465, 300)
     has("Close app tray", "Clock", "Hold to pin")
     assert tray.getpixel((18, 1740)) == 18
@@ -774,203 +696,66 @@ def empty():
     )
 
 
-def playback():
+def workspaces():
+    """On a disposable AVD, follow standard with two resizable fixture activities."""
     home_screen()
-    validate_apk(apk)
-    for package in (radio, studio):
-        sh("am", "force-stop", package)
-    start_player(paused=True)
-    check_idle()
-    widget_screen()
-    check_idle()
-    key("HOME")
-    time.sleep(0.5)
-    start_player()
-    has(search, "Phone")
-    check_idle()
-    snap("playing-home")
-    widget_screen()
-    has("Night Drive", "Glass Harbor", "Pause", "Next", "Previous")
-    first_im = snap("playing-widgets")
-    neutral(first_im)
-    fx, fy, first = art(first_im)
-    click("Next")
-    time.sleep(0.35)
-    read()
-    has("Daybreak", "North Window")
-    lacks("Night Drive")
-    _, _, second = art(snap("next"))
-    assert first != second
-    click("Previous")
-    time.sleep(0.35)
-    read()
-    has("Night Drive", "Glass Harbor")
-    tap(fx, fy)
-    time.sleep(0.8)
-    assert studio + "/.Sample$Track " in top(), top()
-    read()
-    has("Now playing · Night Drive")
-    home_screen()
-    widget_screen()
-    click("Night Drive")
-    time.sleep(0.85)
-    assert studio + "/.Sample$Track " in top(), top()
-    print(
-        "Home remains clear while playing. Widgets: active-only title, grayscale artwork, next, previous, artwork and title links: PASS"
-    )
-    home_screen()
-    widget_screen()
-    click("Pause")
-    time.sleep(0.85)
-    read()
-    has("Add widget")
-    check_idle()
-    assert "state=PAUSED(2)" in sh("dumpsys", "media_session")
-    key("KEYCODE_MEDIA_PLAY")
-    time.sleep(1)
-    read()
-    has("Night Drive")
-    key("KEYCODE_MEDIA_PAUSE")
-    time.sleep(0.85)
-    read()
-    check_idle()
-    snap("paused")
-    print(
-        "Card disappears on pause, returns on external resume, disappears on pause again: PASS"
-    )
-    for mode in ("uri", "noart", "long", "display", "nopi"):
-        key("HOME")
-        time.sleep(0.4)
-        start_player(mode=mode)
-        check_idle()
-        widget_screen()
-        has("Pause", "Next", "Previous")
-        frame = snap(mode)
-        neutral(frame)
-        if mode == "uri":
-            has("Night Drive")
-            _, _, uri = art(frame)
-            assert sum(abs(i - j) for i, j in zip(uri, first)) / len(first) < 5
-        elif mode == "display":
-            has("Live Session", "Room 14")
-            art(frame)
-        elif mode == "long":
-            has("Glass Harbor")
-        elif mode == "noart":
-            has("Night Drive", "Glass Harbor")
-        elif mode == "nopi":
-            click("Night Drive")
-            time.sleep(0.85)
-            assert studio + "/.Sample " in top(), top()
-    sh("am", "force-stop", studio)
-    home_screen()
-    widget_screen()
-    check_idle()
-    print(
-        "Local URI, no cover, long title, display artwork and open-source-app fallback without a session link: PASS"
-    )
 
-
-def choose_widget(name):
-    for _ in range(10):
-        if name in labels():
-            hits = [n for n in ui if n["text"] == name]
-            if len(hits) >= 2 or (hits and bounds(hits[0])[1] < 385):
-                break
-        swipe(430, 1580, 431, 825, 550)
-        time.sleep(0.45)
+    def island(number):
+        # The selector should contain just nine text targets, never app controls.
+        time.sleep(0.5)
         read()
-    click(name)
-    time.sleep(0.8)
-    read()
-    for label in ("Create", "CREATE", "Add", "ADD", "Allow", "ALLOW"):
-        if label in labels():
-            click(label)
-            time.sleep(0.8)
-            read()
-            break
+        cells = [match(f"Workspace {i}") for i in range(1, 10)]
+        assert len({bounds(c)[1] for c in cells}) == 1
+        assert [c["selected"] == "true" for c in cells] == [
+            i == number for i in range(1, 10)
+        ]
+        assert all(bounds(c)[3] - bounds(c)[1] <= 110 for c in cells)
+        lacks("Add widget", "Split", "+ Apps", "Unpair", "Close workspaces")
 
+    def split_tasks():
+        output = sh("dumpsys", "activity", "activities")
+        rows = [s for s in output.splitlines() if "topResumedActivity=" in s]
+        return tuple(
+            next(re.search(r" t(\d+)", row)[1] for row in rows if pkg + "/.Sample " in row)
+            for pkg in (studio, radio)
+        )
 
-def widgets():
+    click("Workspaces")
+    island(1)
+    snap("numbers")
+    click("Workspace 2")
+    query("Studio")
+    key("ENTER")
+    time.sleep(1.5)
+    assert studio + "/.Sample" in top()
+    query("Radio")
+    hold("Radio")
+    click("Split with Studio")
+    time.sleep(3)
+    tasks = split_tasks()
+    snap("split")
     home_screen()
-    validate_apk(apk)
-    for package in (studio, radio):
-        sh("am", "force-stop", package)
-    start_player(radio)
-    check_idle()
-    widget_screen()
-    has("Now playing", "Pause")
-    lacks("Blue Hour")
-    click("Launcher settings")
-    time.sleep(0.55)
-    read()
-    click("Media sources")
-    time.sleep(0.5)
-    read()
-    lacks("Now playing card", "Home media")
-    click("Choose a player widget")
-    time.sleep(0.45)
-    read()
-    choose_widget("Radio")
-    has("Widget · Blue Hour")
-    neutral(snap("widget"))
-    click("Widget · Blue Hour")
-    time.sleep(0.95)
-    assert radio + "/.Sample$Track " in top(), top()
+    click("Workspaces")
+    island(2)
+    click("Workspace 8")
+    query("Clock")
+    key("ENTER")
+    time.sleep(1.5)
+    assert "deskclock" in top()
     home_screen()
-    widget_screen()
-    has("Widget · Blue Hour")
-    key("KEYCODE_MEDIA_PAUSE")
-    time.sleep(0.9)
-    read()
-    check_idle()
-    options()
-    click("Media sources")
-    time.sleep(0.45)
-    read()
-    click("Remove player widget")
-    time.sleep(0.5)
-    read()
-    has("Choose a player widget")
-    print(
-        "Session-only player: fallback widget binding, artwork, title, source link, hide on pause, removal: PASS"
-    )
-    home_screen()
-    widget_screen()
-    click("Add widget")
-    time.sleep(0.45)
-    read()
-    choose_widget("Radio")
-    has("Widget · Blue Hour", "Edit widget")
-    snap("ordinary")
-    click("Edit widget")
-    time.sleep(0.4)
-    read()
-    before = next(s for s in labels() if re.fullmatch(r"\d+ dp", s))
-    click("Taller")
-    time.sleep(0.25)
-    read()
-    expected = str(int(before.split()[0]) + 24) + " dp"
-    has(expected)
-    click("Save height")
-    time.sleep(0.5)
-    read()
-    has("Widget · Blue Hour")
+    click("Workspaces")
+    island(8)
+    click("Workspace 2")
+    time.sleep(3)
+    assert split_tasks() == tasks
     sh("am", "force-stop", home)
     launch()
-    widget_screen()
-    has("Widget · Blue Hour")
-    click("Edit widget")
-    time.sleep(0.4)
-    read()
-    has(expected)
-    click("Remove widget")
-    time.sleep(0.5)
-    read()
-    has("Add a widget")
-    lacks("Edit widget", "Widget · Blue Hour")
-    home_screen()
-    print("Ordinary widget: bind, resize, persist across restart, remove: PASS")
+    click("Workspaces")
+    island(2)
+    click("Workspace 2")
+    time.sleep(3)
+    assert split_tasks() == tasks
+    print("Nine-number island, saved app, split task IDs and launcher restart: PASS")
 
 
 def navbuttons():
@@ -1025,8 +810,7 @@ def main():
         "web",
         "layouts",
         "empty",
-        "playback",
-        "widgets",
+        "workspaces",
         "navbuttons",
     ):
         globals()[test]()

@@ -37,8 +37,10 @@ for category in ("HOME", "LAUNCHER"):
 assert "NotificationListenerService" not in manifest
 permissions = set(re.findall(r"uses-permission[^:]*: name='([^']+)'", dump("permissions")))
 assert permissions == {
-    "android.permission.BIND_APPWIDGET",
     "android.permission.SET_WALLPAPER",
+    "android.permission.SYSTEM_ALERT_WINDOW",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
 }, permissions
 
 with zipfile.ZipFile(apk) as archive:
@@ -46,13 +48,14 @@ with zipfile.ZipFile(apk) as archive:
     dex = archive.read("classes.dex")
     assert not any(n.startswith(("lib/", "classes2")) for n in archive.namelist())
 for marker in (
-    b"MediaBrowser;", b"AppWidgetHost;", b"pinned_components_v1",
+    b"Ldev/ink/home/WorkspaceHandle;", b"workspace_apps_", b"Workspaces",
+    b"pinned_components_v1",
     b"android.intent.action.WEB_SEARCH", b"Search apps & web", b"Pin to Home",
     b"Ldev/ink/home/Motion;", b"Black Home wallpaper",
 ):
     assert marker in dex, marker
 for marker in (
-    b"CalendarContract", b"NotificationListenerService", b"CameraManager",
+    b"AppWidgetHost;", b"CalendarContract", b"NotificationListenerService", b"CameraManager",
     b"dev.ink.fixture", b"dev.ink.second", b"getApplicationIcon", b"getBadgedIcon",
 ):
     assert marker not in dex, marker

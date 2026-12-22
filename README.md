@@ -7,27 +7,27 @@
 <p align="center">
   <a href="#install">Install</a> ·
   <a href="#gestures">Gestures</a> ·
-  <a href="#widgets-and-music">Widgets</a> ·
+  <a href="#workspaces">Workspaces</a> ·
   <a href="#privacy">Privacy</a> ·
   <a href="#build">Build</a>
 </p>
 
-![Rill's alphabetized app tray, text-only Home screen, and Widgets workspace with music playing and an analog clock](docs/rill.png)
+![Rill's app tray, nine-number workspace bar and two apps in split screen](docs/rill.png)
 
 <p align="center">
   <a href="docs/screenshots/apps.png">App tray</a>　·　
   <a href="docs/screenshots/home.png">Home</a>　·　
-  <a href="docs/screenshots/widgets.png">Widgets</a><br>
-  <sub>Rill 1.3 Standard · Android 8.0+ · 74 KiB APK · <a href="LICENSE">MIT</a></sub>
+  <a href="docs/screenshots/split.png">Split screen</a><br>
+  <sub>Rill 1.4 · Android 8.0+ · <a href="LICENSE">MIT</a></sub>
 </p>
 
 Home shows the time, date, pinned apps and search. Swipe up for every app,
-or sideways for widgets. Unpin everything if you prefer an empty Home.
+or sideways for another workspace. Unpin everything if you prefer an empty Home.
 Android keeps its own notification shade and Quick Settings.
 
 ## Install
 
-1. Open **Releases** on this repository and download **Rill-1.3.apk** under **Assets**.
+1. Download a signed APK from **Releases**, or [build from source](#build) to try changes before release.
 2. Open the APK on your phone. After installation, open **Rill**.
 3. Hold the clock, tap **Default launcher** and choose **Rill**.
 
@@ -43,25 +43,40 @@ select your previous launcher. You can then uninstall Rill like any other app.
 | Reorder or remove a pin | Hold its name on Home and choose **Move earlier**, **Move later** or **Unpin from Home**. |
 | Search apps and the web | Tap the search bar. Press Search to open the first match, or tap **Search the web**. With no matches, Search goes to the web. |
 | Close the tray | Pull down on the handle or press Back. |
-| Switch workspaces | Swipe sideways or tap **1** or **2**. |
+| Switch workspaces | Tap the number at the top and select **1–9**, or swipe sideways on Home. |
 | Open alarms or settings | Tap the clock for alarms. Hold it for Rill settings. |
 
 <p align="center">
   <a href="docs/screenshots/search.png"><img width="30%" src="docs/screenshots/search.png" alt="Local results for c, with Search the web above them"></a>
   <a href="docs/screenshots/pins.png"><img width="30%" src="docs/screenshots/pins.png" alt="Long-press menu for reordering or unpinning Messages"></a>
-  <a href="docs/screenshots/settings.png"><img width="30%" src="docs/screenshots/settings.png" alt="Rill settings for Home, wallpaper, widgets and media"></a>
+  <a href="docs/screenshots/settings.png"><img width="30%" src="docs/screenshots/settings.png" alt="Rill settings for Home, the workspace handle and wallpaper"></a>
   <br><sub>Search · Organize pins · Customize Home</sub>
 </p>
 
-## Widgets and music
+## Workspaces
 
-Tap **2 → +** to add a widget. The settings button next to its name
-lets you change the height or remove it.
+Tap the top-center number to expand the island. The white circle marks your
+current workspace. Occupied numbers are bright; empty ones are gray.
+Tap a number to switch or tap outside to dismiss.
 
-The playback card appears **only on workspace 2, only while audio is playing**.
-Tap the title or cover to open a compatible player. Some players share only
-basic controls. If yours has a widget, try **Media sources → Choose a player
-widget** in Rill settings.
+**Use the island inside apps:** Hold the clock on Home, choose **Workspace
+handle → Enable handle**, and allow **Display over other apps** for Rill.
+The handle sits below the status bar. Turn it off from the same menu.
+Android may hide it on protected screens.
+
+**Keep a split pair:** Open the first app from Rill. Go Home, hold the second
+app’s name and choose **Split with …**. Switch away, then select that number
+to bring the pair back. Hold either name to unpair. This requires Android 12L
+or newer and two compatible apps in your personal profile.
+
+Rill saves the apps opened from its tray and pins for each number. Switching
+returns to the saved pair, or the last app if there’s no pair. Hold a name to
+remove it from the current workspace without uninstalling it. Empty spaces
+open Home. Pins are shared across all nine spaces.
+
+Android owns the running tasks. Rill can reopen apps but cannot guarantee
+unsaved state, separate copies of the same app, or the divider position.
+Splits created in Android Recents aren’t automatically recorded.
 
 <details>
 <summary>Why does my previous wallpaper flash when I go Home?</summary>
@@ -75,13 +90,14 @@ Rill. Keep a copy of your old image if you want to restore it later.
 
 ## Privacy
 
-Rill filters apps on your phone and stores pins, widget IDs, sizes and
-preferences locally. It keeps no search history. A submitted web query goes to
-Android's search provider, or to Google in your browser if no provider is available.
+Rill filters apps on your phone. Pins, workspace app IDs, split pairs and
+preferences stay on the device. Rill keeps no search history. A submitted
+web query goes to Android’s search provider or to Google in your browser.
 
-The [manifest](AndroidManifest.xml) requests only widget binding and wallpaper
-access. Rill needs no internet, calendar or notification access. Widgets and
-search providers are separate apps with their own permissions.
+The [manifest](AndroidManifest.xml) declares wallpaper access and an optional
+overlay with a foreground service for the workspace handle. Rill has no
+internet, notification-listener, accessibility or usage-history access.
+It does not inspect other apps’ screens.
 
 ## Build
 

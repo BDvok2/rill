@@ -23,10 +23,10 @@ final class Ui {
                           MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL),
                           MONO = Typeface.MONOSPACE;
     static final PathInterpolator EASE = new PathInterpolator(.18f, .82f, .2f, 1f);
-    final Home a;
+    final android.content.Context a;
     final float density;
 
-    Ui(Home a) {
+    Ui(android.content.Context a) {
         this.a = a;
         density = a.getResources().getDisplayMetrics().density;
     }
@@ -311,13 +311,5 @@ final class Ui {
             dialog.show();
             w.setLayout(Math.min(dp(560), a.getResources().getDisplayMetrics().widthPixels), FIT);
         }
-    }
-
-    static void mono(View view) {
-        ColorMatrix cm = new ColorMatrix();
-        cm.setSaturation(0);
-        Paint paint = new Paint();
-        paint.setColorFilter(new ColorMatrixColorFilter(cm));
-        view.setLayerType(View.LAYER_TYPE_HARDWARE, paint);
     }
 }
